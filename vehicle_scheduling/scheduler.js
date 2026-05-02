@@ -1,19 +1,12 @@
 const axios = require('axios');
-const logger = require('../logging_middleware/index');
+const { Log } = require('../logging_middleware/index');
 
 const DEPOT_API_URL = 'http://20.207.122.201/evaluation-service/depots';
 const TASK_API_URL = 'http://20.207.122.201/evaluation-service/vehicles';
-let AUTH_TOKEN = ''; // Need to be provided by user, or passed in headers
+let AUTH_TOKEN = '';
 
-/**
- * 0/1 Knapsack problem solver
- * @param {number} budget - Available mechanic-hours (capacity)
- * @param {Array} tasks - List of vehicle tasks (items)
- * @returns {Object} - Object containing maxScore, totalTime, and selectedTasks
- */
 function solveKnapsack(budget, tasks) {
     const n = tasks.length;
-    // DP table: dp[i][w] stores max score using first i items and weight limit w
     const dp = Array(n + 1).fill(null).map(() => Array(budget + 1).fill(0));
 
     for (let i = 1; i <= n; i++) {
@@ -33,7 +26,6 @@ function solveKnapsack(budget, tasks) {
         }
     }
 
-    // Backtrack to find selected tasks
     let maxScore = dp[n][budget];
     let w = budget;
     const selectedTasks = [];
@@ -63,17 +55,17 @@ async function calculateSchedule(authToken) {
             'Authorization': token
         };
 
-        logger.info('Fetching depots...');
+        Log('backend', 'info', 'service', 'Fetching depots from Evaluation API');
         const depotResponse = await axios.get(DEPOT_API_URL, { headers });
         const depots = depotResponse.data; 
 
-        logger.info('Fetching tasks...');
+        Log('backend', 'info', 'service', 'Fetching tasks from Evaluation API');
         const taskResponse = await axios.get(TASK_API_URL, { headers });
         const tasks = taskResponse.data.vehicles; 
 
         const results = [];
 
-        // Assuming each depot is a separate scenario
+        Log('backend', 'info', 'service', `Calculating optimal schedule for ${depots.length} depots`);
         for (const depot of depots) {
             const budget = depot.MechanicHours;
             const depotId = depot.ID;
@@ -95,7 +87,7 @@ async function calculateSchedule(authToken) {
         };
 
     } catch (error) {
-        logger.error('Error in scheduler logic', error.message);
+        Log('backend', 'error', 'service', `Error in scheduler logic: ${error.message}`);
         throw error;
     }
 }
